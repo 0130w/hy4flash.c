@@ -5,7 +5,6 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 
@@ -23,7 +22,7 @@ typedef struct
 
 struct Engine
 {
-    const EngineConfig *config;
+    EngineConfig config;
     GgufShard *shards;
     size_t shard_count;
 };
@@ -88,19 +87,6 @@ static bool read_shard_index(GgufShard *shard)
     return true;
 }
 
-static const GgufTensorInfo *find_tensor(const GgufShard *shard, const char *name)
-{
-    for (uint64_t i = 0; i < shard->header.tensor_count; ++i)
-    {
-        GgufTensorInfo *info = &shard->tensors[i];
-        if (strcmp(info->name, name) == 0)
-        {
-            return info;
-        }
-    }
-    return NULL;
-}
-
 static bool open_shard(GgufShard *shard, const char *path)
 {
     if (path == NULL)
@@ -157,7 +143,7 @@ Engine *engine_open(const char *const paths[], size_t count, const EngineConfig 
         return NULL;
     }
 
-    engine->config      = config;
+    engine->config      = *config;
     engine->shard_count = count;
 
     for (size_t i = 0; i < count; ++i)

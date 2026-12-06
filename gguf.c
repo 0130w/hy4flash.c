@@ -1,7 +1,6 @@
 #include "gguf.h"
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 static uint64_t decode_le(const uint8_t *bytes, size_t n)
@@ -230,7 +229,7 @@ bool gguf_read_tensor_info(FILE *file, GgufTensorInfo *out)
     return true;
 }
 
-static size_t tensor_nbytes(const GgufTensorInfo *info)
+size_t gguf_tensor_nbytes(const GgufTensorInfo *info)
 {
     if (info->n_dims == 0 || info->n_dims > 4 || info->type >= sizeof layouts / sizeof(BlockLayout))
     {
@@ -264,40 +263,21 @@ static size_t tensor_nbytes(const GgufTensorInfo *info)
     return (size_t)blocks * block.bytes;
 }
 
-uint8_t *gguf_read_tensor(FILE *file, uint64_t data_offset, const GgufTensorInfo *info,
-                          size_t *out_size)
+bool gguf_tensor_range(const GgufTensorInfo *info, uint64_t data_offset, uint64_t file_size,
+                       GgufTensorRange *out)
 {
-    *out_size   = 0;
-    size_t size = tensor_nbytes(info);
-    if (size == 0 || fseek(file, 0, SEEK_END))
+    if (info == NULL || out == NULL || data_offset > file_size)
     {
-        return NULL;
+        return false;
     }
-    long end = ftell(file);
-    if (end < 0 || data_offset > (uint64_t)end)
+
+    size_t nbytes      = gguf_tensor_nbytes(info);
+    uint64_t available = file_size - data_offset;
+    if (nbytes == 0 || info->offset > available || nbytes > available - info->offset)
     {
-        return NULL;
+        return false;
     }
-    uint64_t available = (uint64_t)end - data_offset;
-    if (info->offset > available || size > available - info->offset)
-    {
-        return NULL;
-    }
-    long pos = (long)(data_offset + info->offset);
-    if (fseek(file, pos, SEEK_SET) != 0)
-    {
-        return NULL;
-    }
-    uint8_t *data = malloc(size);
-    if (data == NULL)
-    {
-        return NULL;
-    }
-    if (fread(data, 1, size, file) != size)
-    {
-        free(data);
-        return NULL;
-    }
-    *out_size = size;
-    return data;
+
+    *out = (GgufTensorRange){.file_offset = data_offset + info->offset, .nbytes = nbytes};
+    return true;
 }
