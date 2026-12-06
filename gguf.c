@@ -1,5 +1,7 @@
 #include "gguf.h"
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint64_t decode_le(const uint8_t *bytes, size_t n)
@@ -226,4 +228,76 @@ bool gguf_read_tensor_info(FILE *file, GgufTensorInfo *out)
     }
     *out = info;
     return true;
+}
+
+static size_t tensor_nbytes(const GgufTensorInfo *info)
+{
+    if (info->n_dims == 0 || info->n_dims > 4 || info->type >= sizeof layouts / sizeof(BlockLayout))
+    {
+        return 0;
+    }
+    BlockLayout block = layouts[info->type];
+    uint64_t width    = info->dims[0];
+
+    if (block.elements == 0 || width == 0 || width % block.elements != 0)
+    {
+        return 0;
+    }
+
+    uint64_t blocks = width / block.elements;
+
+    for (uint32_t i = 1; i < info->n_dims; ++i)
+    {
+        uint64_t dim = info->dims[i];
+        if (dim == 0 || blocks > SIZE_MAX / dim)
+        {
+            return 0;
+        }
+        blocks *= dim;
+    }
+
+    if (blocks > SIZE_MAX / block.bytes)
+    {
+        return 0;
+    }
+
+    return (size_t)blocks * block.bytes;
+}
+
+uint8_t *gguf_read_tensor(FILE *file, uint64_t data_offset, const GgufTensorInfo *info,
+                          size_t *out_size)
+{
+    *out_size   = 0;
+    size_t size = tensor_nbytes(info);
+    if (size == 0 || fseek(file, 0, SEEK_END))
+    {
+        return NULL;
+    }
+    long end = ftell(file);
+    if (end < 0 || data_offset > (uint64_t)end)
+    {
+        return NULL;
+    }
+    uint64_t available = (uint64_t)end - data_offset;
+    if (info->offset > available || size > available - info->offset)
+    {
+        return NULL;
+    }
+    long pos = (long)(data_offset + info->offset);
+    if (fseek(file, pos, SEEK_SET) != 0)
+    {
+        return NULL;
+    }
+    uint8_t *data = malloc(size);
+    if (data == NULL)
+    {
+        return NULL;
+    }
+    if (fread(data, 1, size, file) != size)
+    {
+        free(data);
+        return NULL;
+    }
+    *out_size = size;
+    return data;
 }

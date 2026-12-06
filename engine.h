@@ -42,7 +42,7 @@ typedef struct
     } as;
 } EngineEvent;
 
-Engine *engine_open(const char *model_path, const EngineConfig *config);
+Engine *engine_open(const char *const paths[], size_t count, const EngineConfig *config);
 
 int engine_submit(Engine *e, const Token *prompt, size_t n, RequestId *id);
 

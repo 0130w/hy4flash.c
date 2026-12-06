@@ -11,7 +11,12 @@ int main(void)
         .max_new_tokens      = 256,
     };
 
-    Engine *engine = engine_open("hy4.gguf", &config);
+    const char *paths[] = {
+        "Hy4-flash-Q4_K_M-00001-of-00002.gguf",
+        "Hy4-flash-Q4_K_M-00002-of-00002.gguf",
+    };
+
+    Engine *engine = engine_open(paths, sizeof paths / sizeof paths[0], &config);
 
     if (engine == NULL)
     {

@@ -20,3 +20,4 @@ KeepEmptyLines:
   AtEndOfFile: false
 PackArguments:
   BinPack: OnePerLine
+BinPackLongBracedList: false
