@@ -78,6 +78,18 @@ typedef struct
     uint16_t bytes;
 } BlockLayout;
 
+typedef struct
+{
+    GgufHeader header;
+    GgufMetadata meta;
+    GgufTensorInfo *tensors;
+    uint64_t data_offset; // File offset where tensor data begins
+
+    uint8_t *base;
+    uint64_t mapped_size;
+} GgufShard;
+
+// clang-format off
 static const BlockLayout layouts[TENSOR_TYPE_COUNT] = {
     [TENSOR_TYPE_F32]     = {1, 4},
     [TENSOR_TYPE_F16]     = {1, 2},
@@ -116,6 +128,7 @@ static const BlockLayout layouts[TENSOR_TYPE_COUNT] = {
     [TENSOR_TYPE_Q2_0]    = {64, 18},
     [TENSOR_TYPE_F8_E4M3] = {1, 1},
 };
+// clang-format on
 
 size_t gguf_tensor_nbytes(const GgufTensorInfo *info);
 

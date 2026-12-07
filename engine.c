@@ -1,30 +1,21 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "engine.h"
+#include "bind.h"
 #include "gguf.h"
+#include "model.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 
-typedef struct
-{
-    FILE *model_file;
-    GgufHeader header;
-    GgufMetadata meta;
-    GgufTensorInfo *tensors;
-    uint64_t data_offset; // File offset where tensor data begins
-
-    uint8_t *base;
-    uint64_t mapped_size;
-} GgufShard;
-
 struct Engine
 {
     EngineConfig config;
     GgufShard *shards;
     size_t shard_count;
+    Model model;
 };
 
 static bool align_offset(uint64_t old_offset, uint32_t align, uint64_t *new_offset)
@@ -39,14 +30,14 @@ static bool align_offset(uint64_t old_offset, uint32_t align, uint64_t *new_offs
     return true;
 }
 
-static bool read_shard_index(GgufShard *shard)
+static bool read_shard_index(FILE *file, GgufShard *shard)
 {
-    if (!gguf_read_header(shard->model_file, &shard->header))
+    if (!gguf_read_header(file, &shard->header))
     {
         return false;
     }
 
-    if (!gguf_read_metadata(shard->model_file, shard->header.metadata_kv_count, &shard->meta))
+    if (!gguf_read_metadata(file, shard->header.metadata_kv_count, &shard->meta))
     {
         return false;
     }
@@ -69,13 +60,13 @@ static bool read_shard_index(GgufShard *shard)
 
     for (uint64_t i = 0; i < count; ++i)
     {
-        if (!gguf_read_tensor_info(shard->model_file, &shard->tensors[i]))
+        if (!gguf_read_tensor_info(file, &shard->tensors[i]))
         {
             return false;
         }
     }
 
-    long end = ftell(shard->model_file);
+    long end = ftell(file);
     if (end < 0)
     {
         return false;
@@ -94,32 +85,36 @@ static bool open_shard(GgufShard *shard, const char *path)
         return false;
     }
 
-    shard->model_file = fopen(path, "rb");
-    if (shard->model_file == NULL)
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
     {
         return false;
     }
 
-    int fd = fileno(shard->model_file);
+    int fd = fileno(file);
     struct stat st;
     if (fd < 0 || fstat(fd, &st) != 0 || st.st_size <= 0 || (uintmax_t)st.st_size > SIZE_MAX)
     {
+        fclose(file);
         return false;
     }
 
     size_t size = (size_t)st.st_size;
-    if (!read_shard_index(shard) || shard->data_offset > size)
+    if (!read_shard_index(file, shard) || shard->data_offset > size)
     {
+        fclose(file);
         return false;
     }
 
     void *base = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
     if (base == MAP_FAILED)
     {
+        fclose(file);
         return false;
     }
     shard->base        = base;
     shard->mapped_size = size;
+    fclose(file);
     return true;
 }
 
@@ -155,6 +150,12 @@ Engine *engine_open(const char *const paths[], size_t count, const EngineConfig 
         }
     }
 
+    if (!bind_model(&engine->model, engine->shards, engine->shard_count))
+    {
+        engine_close(engine);
+        return NULL;
+    }
+
     return engine;
 }
 
@@ -170,10 +171,6 @@ void engine_close(Engine *e)
         if (shard->mapped_size != 0)
         {
             munmap(shard->base, shard->mapped_size);
-        }
-        if (shard->model_file != NULL)
-        {
-            fclose(shard->model_file);
         }
         free(shard->tensors);
     }

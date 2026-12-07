@@ -18,6 +18,4 @@ KeepEmptyLines:
   AtStartOfFile: false
   AtStartOfBlock: false
   AtEndOfFile: false
-PackArguments:
-  BinPack: OnePerLine
-BinPackLongBracedList: false
+BinPackArguments: false
