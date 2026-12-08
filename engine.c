@@ -7,8 +7,17 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+
+typedef struct
+{
+    RequestId id;
+    Token *prompt;
+    size_t prompt_len;
+    size_t prompt_pos;
+} Request;
 
 struct Engine
 {
@@ -16,6 +25,8 @@ struct Engine
     GgufShard *shards;
     size_t shard_count;
     Model model;
+    Request *reqs;
+    RequestId next_request_id;
 };
 
 static bool align_offset(uint64_t old_offset, uint32_t align, uint64_t *new_offset)
@@ -125,6 +136,11 @@ Engine *engine_open(const char *const paths[], size_t count, const EngineConfig 
         return NULL;
     }
 
+    if (config->max_active_requests == 0)
+    {
+        return NULL;
+    }
+
     Engine *engine = calloc(1, sizeof *engine);
     if (engine == NULL)
     {
@@ -134,7 +150,14 @@ Engine *engine_open(const char *const paths[], size_t count, const EngineConfig 
     engine->shards = calloc(count, sizeof *engine->shards);
     if (engine->shards == NULL)
     {
-        free(engine);
+        engine_close(engine);
+        return NULL;
+    }
+
+    engine->reqs = calloc(config->max_active_requests, sizeof *engine->reqs);
+    if (engine->reqs == NULL)
+    {
+        engine_close(engine);
         return NULL;
     }
 
@@ -175,5 +198,46 @@ void engine_close(Engine *e)
         free(shard->tensors);
     }
     free(e->shards);
+    for (size_t i = 0; i < e->config.max_active_requests; ++i)
+    {
+        free(e->reqs[i].prompt);
+    }
+    free(e->reqs);
     free(e);
+}
+
+int engine_submit(Engine *e, const Token *prompt, size_t n, RequestId *id)
+{
+    if (e == NULL || prompt == NULL || id == NULL || n == 0 || n > e->config.max_context_tokens ||
+        n > SIZE_MAX / sizeof *prompt)
+    {
+        return EXIT_FAILURE;
+    }
+
+    for (size_t i = 0; i < e->config.max_active_requests; ++i)
+    {
+        Request *req = &e->reqs[i];
+        if (req->prompt != NULL)
+        {
+            continue;
+        }
+
+        size_t bytes = n * sizeof *prompt;
+        Token *copy  = malloc(bytes);
+        if (copy == NULL)
+        {
+            return EXIT_FAILURE;
+        }
+        memcpy(copy, prompt, bytes);
+
+        *req = (Request){.id = e->next_request_id++, .prompt = copy, .prompt_len = n};
+        *id  = req->id;
+        return EXIT_SUCCESS;
+    }
+    return EXIT_FAILURE;
+}
+
+int engine_step(Engine *e, EngineEvent *events, size_t capacity)
+{
+    return EXIT_FAILURE;
 }
