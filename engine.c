@@ -129,6 +129,11 @@ static bool open_shard(GgufShard *shard, const char *path)
     return true;
 }
 
+static bool forward_one(Engine *e, Request *req, Token *token, size_t pos)
+{
+    return false;
+}
+
 Engine *engine_open(const char *const paths[], size_t count, const EngineConfig *config)
 {
     if (paths == NULL || count == 0 || config == NULL)
@@ -239,5 +244,27 @@ int engine_submit(Engine *e, const Token *prompt, size_t n, RequestId *id)
 
 int engine_step(Engine *e, EngineEvent *events, size_t capacity)
 {
-    return EXIT_FAILURE;
+    if (e == NULL || events == NULL)
+    {
+        return -1;
+    }
+    for (size_t i = 0; i < e->config.max_active_requests; ++i)
+    {
+        Request *req = &e->reqs[i];
+        if (req->prompt == NULL)
+        {
+            continue;
+        }
+        size_t pos   = req->prompt_pos;
+        Token *token = &req->prompt[pos];
+
+        if (!forward_one(e, req, token, pos))
+        {
+            return -1;
+        }
+
+        ++req->prompt_pos;
+        return EXIT_SUCCESS;
+    }
+    return -1;
 }
