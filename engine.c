@@ -167,6 +167,13 @@ Engine *engine_open(const char *const paths[], size_t count, const EngineConfig 
         return NULL;
     }
 
+    ModelConfig model_config = {.block_count = 42};
+    if (!model_init(&engine->model, model_config))
+    {
+        engine_close(engine);
+        return NULL;
+    }
+
     engine->shards = calloc(count, sizeof *engine->shards);
     if (engine->shards == NULL)
     {
@@ -208,6 +215,7 @@ void engine_close(Engine *e)
     {
         return;
     }
+    model_destroy(&e->model);
     for (size_t i = 0; i < e->shard_count; ++i)
     {
         GgufShard *shard = &e->shards[i];
