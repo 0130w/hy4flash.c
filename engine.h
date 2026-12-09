@@ -42,6 +42,16 @@ typedef struct
     } as;
 } EngineEvent;
 
+typedef enum
+{
+    ENGINE_OK                  = 0,
+    ENGINE_ERR_INVALID_ARG     = -1,
+    ENGINE_ERR_NO_REQUEST_SLOT = -2,
+    ENGINE_ERR_OUT_OF_MEMORY   = -3,
+    ENGINE_ERR_FORWARD         = -4,
+    ENGINE_ERR_NOT_IMPLEMENTED = -5
+} EngineStatus;
+
 Engine *engine_open(const char *const paths[], size_t count, const EngineConfig *config);
 
 int engine_submit(Engine *e, const Token *prompt, size_t n, RequestId *id);

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "engine.h"
 #include "tensor.h"
+#include <stdbool.h>
 
 typedef struct
 {
@@ -28,3 +30,5 @@ typedef struct
     TransformerBlock *blocks;
     OutputHead output;
 } Model;
+
+bool model_forward_one(const Model *model, Token token);

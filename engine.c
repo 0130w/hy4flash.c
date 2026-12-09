@@ -129,9 +129,24 @@ static bool open_shard(GgufShard *shard, const char *path)
     return true;
 }
 
-static bool forward_one(Engine *e, Request *req, Token *token, size_t pos)
+static int step_prefill(Engine *e, Request *req)
 {
-    return false;
+    Token token = req->prompt[req->prompt_pos];
+
+    if (!model_forward_one(&e->model, token))
+    {
+        return ENGINE_ERR_FORWARD;
+    }
+
+    ++req->prompt_pos;
+    return 0;
+}
+
+static int step_decode(Engine *e, Request *req)
+{
+    (void)e;
+    (void)req;
+    return ENGINE_ERR_NOT_IMPLEMENTED;
 }
 
 Engine *engine_open(const char *const paths[], size_t count, const EngineConfig *config)
@@ -216,7 +231,7 @@ int engine_submit(Engine *e, const Token *prompt, size_t n, RequestId *id)
     if (e == NULL || prompt == NULL || id == NULL || n == 0 || n > e->config.max_context_tokens ||
         n > SIZE_MAX / sizeof *prompt)
     {
-        return EXIT_FAILURE;
+        return ENGINE_ERR_INVALID_ARG;
     }
 
     for (size_t i = 0; i < e->config.max_active_requests; ++i)
@@ -231,23 +246,29 @@ int engine_submit(Engine *e, const Token *prompt, size_t n, RequestId *id)
         Token *copy  = malloc(bytes);
         if (copy == NULL)
         {
-            return EXIT_FAILURE;
+            return ENGINE_ERR_OUT_OF_MEMORY;
         }
         memcpy(copy, prompt, bytes);
 
         *req = (Request){.id = e->next_request_id++, .prompt = copy, .prompt_len = n};
         *id  = req->id;
-        return EXIT_SUCCESS;
+        return ENGINE_OK;
     }
-    return EXIT_FAILURE;
+    return ENGINE_ERR_NO_REQUEST_SLOT;
 }
 
 int engine_step(Engine *e, EngineEvent *events, size_t capacity)
 {
-    if (e == NULL || events == NULL)
+    if (e == NULL || (events == NULL && capacity > 0))
     {
-        return -1;
+        return ENGINE_ERR_INVALID_ARG;
     }
+
+    if (capacity == 0)
+    {
+        return 0;
+    }
+
     for (size_t i = 0; i < e->config.max_active_requests; ++i)
     {
         Request *req = &e->reqs[i];
@@ -255,16 +276,13 @@ int engine_step(Engine *e, EngineEvent *events, size_t capacity)
         {
             continue;
         }
-        size_t pos   = req->prompt_pos;
-        Token *token = &req->prompt[pos];
 
-        if (!forward_one(e, req, token, pos))
+        if (req->prompt_pos < req->prompt_len)
         {
-            return -1;
+            return step_prefill(e, req);
         }
 
-        ++req->prompt_pos;
-        return EXIT_SUCCESS;
+        return step_decode(e, req);
     }
-    return -1;
+    return 0;
 }
