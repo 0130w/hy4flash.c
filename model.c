@@ -3,6 +3,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool hc_attn_mixes(const TensorView *weight, const float *hidden, size_t hidden_count)
+{
+    if (weight == NULL || hidden == NULL)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool block_forward(const TransformerBlock *block, const float *hidden, size_t hidden_count,
+                          float *out)
+{
+    if (block == NULL || hidden == NULL || out == NULL || hidden_count == 0)
+    {
+        return false;
+    }
+
+    if (!hc_attn_mixes(&block->hc_attn_fn, hidden, hidden_count))
+    {
+        return false;
+    }
+
+    return true;
+}
+
 bool model_forward_one(const Model *model, Token token)
 {
     uint64_t width            = model->token_embd.dims[0];
@@ -20,7 +45,7 @@ bool model_forward_one(const Model *model, Token token)
         return false;
     }
 
-    if (!cpu_embedding_q8_0(&model->token_embd, token, streams, hidden_count))
+    if (!embedding(&model->token_embd, token, streams, hidden_count))
     {
         free(streams);
         return false;
@@ -29,6 +54,15 @@ bool model_forward_one(const Model *model, Token token)
     for (size_t i = 1; i < stream_count; ++i)
     {
         memcpy(streams + i * hidden_count, streams, hidden_count * sizeof *streams);
+    }
+
+    for (uint32_t i = 0; i < model->config.block_count; ++i)
+    {
+        TransformerBlock *block = &model->blocks[i];
+        if (!block_forward(block, streams, flat_count, NULL))
+        {
+            return false;
+        }
     }
 
     free(streams);

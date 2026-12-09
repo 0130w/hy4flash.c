@@ -1,7 +1,7 @@
 #include "embedding.h"
 #include "quant.h"
 
-bool cpu_embedding_q8_0(const TensorView *weight, Token token, float *out, size_t out_count)
+static bool cpu_embedding_q8_0(const TensorView *weight, Token token, float *out, size_t out_count)
 {
     if (weight == NULL || weight->data == NULL || weight->type != TENSOR_TYPE_Q8_0 ||
         weight->n_dims != 2)
@@ -40,4 +40,9 @@ bool cpu_embedding_q8_0(const TensorView *weight, Token token, float *out, size_
         dequantize_q8_0_block(row + b * 34, out + b * 32);
     }
     return true;
+}
+
+bool embedding(const TensorView *weight, Token token, float *out, size_t out_count)
+{
+    return cpu_embedding_q8_0(weight, token, out, out_count);
 }
