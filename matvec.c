@@ -1,4 +1,5 @@
 #include "matvec.h"
+#include "byte_read.h"
 #include <stdint.h>
 
 static bool cpu_matvec_f32(const TensorView *weight, const float *x, size_t x_count, float *out,
@@ -21,7 +22,8 @@ static bool cpu_matvec_f32(const TensorView *weight, const float *x, size_t x_co
         float sum = 0.f;
         for (uint64_t i = 0; i < hidden; ++i)
         {
-            sum += weight->data[(l * hidden + i) * sizeof(float)] * x[i];
+            size_t offset = (l * hidden + i) * sizeof(float);
+            sum += read_f32_le(weight->data + offset) * x[i];
         }
         out[l] = sum;
     }

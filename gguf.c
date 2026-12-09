@@ -1,17 +1,8 @@
 #include "gguf.h"
+#include "byte_read.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-
-static uint64_t decode_le(const uint8_t *bytes, size_t n)
-{
-    uint64_t value = 0;
-    for (size_t i = 0; i < n; ++i)
-    {
-        value |= (uint64_t)bytes[i] << (8 * i);
-    }
-    return value;
-}
 
 static bool read_u32(FILE *file, uint32_t *out)
 {
