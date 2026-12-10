@@ -133,7 +133,7 @@ static int step_prefill(Engine *e, Request *req)
 {
     Token token = req->prompt[req->prompt_pos];
 
-    if (!model_forward_one(&e->model, token))
+    if (!model_forward_one(&e->model, token, true))
     {
         return ENGINE_ERR_FORWARD;
     }
@@ -167,7 +167,7 @@ Engine *engine_open(const char *const paths[], size_t count, const EngineConfig 
         return NULL;
     }
 
-    ModelConfig model_config = {.block_count = 42};
+    ModelConfig model_config = {.layer_count = 42};
     if (!model_init(&engine->model, model_config))
     {
         engine_close(engine);

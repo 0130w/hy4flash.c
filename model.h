@@ -17,11 +17,13 @@ typedef struct
 typedef struct
 {
     TensorView hc_attn_fn;
-} TransformerBlock;
+    TensorView hc_attn_base;
+    TensorView hc_attn_scale;
+} DecoderLayer;
 
 typedef struct
 {
-    uint32_t block_count;
+    uint32_t layer_count;
 } ModelConfig;
 
 // see https://huggingface.co/AngelSlim/Hy4-flash-GGUF/
@@ -30,11 +32,11 @@ typedef struct
     ModelConfig config;
     TensorView token_embd;
     TensorView per_layer_token_embd;
-    TransformerBlock *blocks;
+    DecoderLayer *layers;
     OutputHead output;
 } Model;
 
-bool model_forward_one(const Model *model, Token token);
+bool model_forward_one(const Model *model, Token token, bool use_cache);
 
 bool model_init(Model *model, ModelConfig config);
 

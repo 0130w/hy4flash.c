@@ -43,21 +43,31 @@ static bool bind_tensor(const GgufShard *shards, size_t shard_count, const char 
     return true;
 }
 
-static bool bind_transformer_block(TransformerBlock *block, size_t layer, const GgufShard *shards,
-                                   size_t shard_count)
+static bool bind_decoder_layer(DecoderLayer *layer, size_t layer_count, const GgufShard *shards,
+                               size_t shard_count)
 {
-    char name[64];
-    int n = snprintf(name, sizeof name, "blk.%zu.hc_attn_fn.weight", layer);
-    if (n == 0 || (size_t)n >= sizeof name)
+    const struct
     {
-        return false;
-    }
-    if (!bind_tensor(shards, shard_count, name, &block->hc_attn_fn))
-    {
-        return false;
-    }
+        const char *suffix;
+        TensorView *out;
+    } tensors[] = {{"hc_attn_fn.weight", &layer->hc_attn_fn},
+                   {"hc_attn_base.weight", &layer->hc_attn_base},
+                   {"hc_attn_scale.weight", &layer->hc_attn_scale}};
 
-    memset(name, 0, sizeof name);
+    char name[64];
+    for (size_t i = 0; i < sizeof tensors / sizeof tensors[0]; ++i)
+    {
+        int n = snprintf(name, sizeof name, "blk.%zu.%s", layer_count, tensors[i].suffix);
+        if (n == 0 || (size_t)n >= sizeof name)
+        {
+            return false;
+        }
+        if (!bind_tensor(shards, shard_count, name, tensors[i].out))
+        {
+            return false;
+        }
+        memset(name, 0, sizeof name);
+    }
     return true;
 }
 
@@ -79,9 +89,9 @@ bool bind_model(Model *model, const GgufShard *shards, size_t shard_count)
         return false;
     }
 
-    for (size_t i = 0; i < model->config.block_count; ++i)
+    for (size_t i = 0; i < model->config.layer_count; ++i)
     {
-        if (!bind_transformer_block(&model->blocks[i], i, shards, shard_count))
+        if (!bind_decoder_layer(&model->layers[i], i, shards, shard_count))
         {
             return false;
         }
