@@ -1,7 +1,7 @@
 #include "rms_norm.h"
 #include <math.h>
 
-bool cpu_inv_rms(const float *x, size_t n, float eps, float *out)
+static bool cpu_inv_rms(const float *x, size_t n, float eps, float *out)
 {
     if (x == NULL || out == NULL || n == 0 || !(eps > 0.f))
     {
@@ -17,4 +17,9 @@ bool cpu_inv_rms(const float *x, size_t n, float eps, float *out)
 
     *out = 1.f / sqrtf(sum_sq / (float)n + eps);
     return out;
+}
+
+bool inv_rms(const float *x, size_t n, float eps, float *out)
+{
+    return cpu_inv_rms(x, n, eps, out);
 }

@@ -1,31 +1,50 @@
 #include "model.h"
 #include "embedding.h"
+#include "matvec.h"
+#include "rms_norm.h"
 #include <stdlib.h>
 #include <string.h>
 
-static bool hc_attn_mixes(const TensorView *weight, const float *hidden, size_t hidden_count)
+static bool hc_attn_mixes(const TensorView *weight, const float *streams, size_t flat_count,
+                          float rms_eps, float mixes[8])
 {
-    if (weight == NULL || hidden == NULL)
+    if (weight == NULL || streams == NULL || flat_count == 0 || !(rms_eps > 0.f))
     {
         return false;
     }
+
+    float rms_scale;
+    if (!inv_rms(streams, flat_count, rms_eps, &rms_scale))
+    {
+        return false;
+    }
+
+    if (!matvec(weight, streams, flat_count, mixes, 8))
+    {
+        return false;
+    }
+
+    for (size_t i = 0; i < 8; ++i)
+    {
+        mixes[i] *= rms_scale;
+    }
+
     return true;
 }
 
-static bool block_forward(const TransformerBlock *block, const float *hidden, size_t hidden_count,
-                          float *out)
+static bool block_forward(const TransformerBlock *block, float *streams, size_t flat_count)
 {
-    if (block == NULL || hidden == NULL || out == NULL || hidden_count == 0)
+    if (block == NULL || streams == NULL || flat_count == 0)
+    {
+        return false;
+    }
+    float mixes[8];
+    if (!hc_attn_mixes(&block->hc_attn_fn, streams, flat_count, 1e-5f, mixes))
     {
         return false;
     }
 
-    if (!hc_attn_mixes(&block->hc_attn_fn, hidden, hidden_count))
-    {
-        return false;
-    }
-
-    return true;
+    return false;
 }
 
 bool model_forward_one(const Model *model, Token token)
@@ -59,8 +78,9 @@ bool model_forward_one(const Model *model, Token token)
     for (uint32_t i = 0; i < model->config.block_count; ++i)
     {
         TransformerBlock *block = &model->blocks[i];
-        if (!block_forward(block, streams, flat_count, NULL))
+        if (!block_forward(block, streams, flat_count))
         {
+            free(streams);
             return false;
         }
     }
