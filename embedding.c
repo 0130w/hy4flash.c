@@ -15,29 +15,30 @@ static bool cpu_embedding_q8_0(const TensorView *weight, Token token, float *out
     }
 
     // Each row holds the embedding for one token.
-    uint64_t hidden = weight->dims[0];
-    uint64_t vocab  = weight->dims[1];
-    if (token < 0 || (uint64_t)token >= vocab || hidden == 0 || hidden % 32 != 0 ||
-        hidden > out_count)
+    const uint64_t embedding_width = weight->dims[0];
+    const uint64_t vocab_size      = weight->dims[1];
+    if (token < 0 || (uint64_t)token >= vocab_size || embedding_width == 0 ||
+        embedding_width % Q8_0_BLOCK_ELEMENTS != 0 || embedding_width > out_count)
     {
         return false;
     }
 
-    size_t blocks = (size_t)hidden / 32;
-    if (blocks > SIZE_MAX / 34)
+    const size_t blocks_per_row = (size_t)embedding_width / Q8_0_BLOCK_ELEMENTS;
+    if (blocks_per_row > SIZE_MAX / Q8_0_BLOCK_BYTES)
     {
         return false;
     }
 
-    size_t row_bytes = blocks * 34;
-    if (vocab > weight->nbytes / row_bytes)
+    const size_t row_bytes = blocks_per_row * Q8_0_BLOCK_BYTES;
+    if (vocab_size > weight->nbytes / row_bytes)
     {
         return false;
     }
+
     const uint8_t *row = weight->data + (size_t)token * row_bytes;
-    for (size_t b = 0; b < blocks; ++b)
+    for (size_t block = 0; block < blocks_per_row; ++block)
     {
-        dequantize_q8_0_block(row + b * 34, out + b * 32);
+        dequantize_q8_0_block(row + block * Q8_0_BLOCK_BYTES, out + block * Q8_0_BLOCK_ELEMENTS);
     }
     return true;
 }

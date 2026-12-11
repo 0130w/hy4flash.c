@@ -19,6 +19,7 @@ typedef struct
     TensorView hc_attn_base;
     TensorView hc_attn_scale;
     TensorView attn_norm;
+    TensorView attn_q_a;
 } DecoderLayer;
 
 typedef struct

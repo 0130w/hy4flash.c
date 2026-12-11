@@ -1,5 +1,6 @@
 #pragma once
 
+#include "quant.h"
 #include "tensor.h"
 
 #include <stdbool.h>
@@ -72,11 +73,12 @@ typedef struct
     size_t nbytes;
 } GgufTensorRange;
 
+// One storage unit encodes either one scalar or one complete quantization block.
 typedef struct
 {
-    uint16_t elements;
-    uint16_t bytes;
-} BlockLayout;
+    uint16_t elements_per_unit;
+    uint16_t bytes_per_unit;
+} TensorTypeLayout;
 
 typedef struct
 {
@@ -90,42 +92,42 @@ typedef struct
 } GgufShard;
 
 // clang-format off
-static const BlockLayout layouts[TENSOR_TYPE_COUNT] = {
+static const TensorTypeLayout tensor_type_layouts[TENSOR_TYPE_COUNT] = {
     [TENSOR_TYPE_F32]     = {1, 4},
     [TENSOR_TYPE_F16]     = {1, 2},
-    [TENSOR_TYPE_Q4_0]    = {32, 18},
-    [TENSOR_TYPE_Q4_1]    = {32, 20},
-    [TENSOR_TYPE_Q5_0]    = {32, 22},
-    [TENSOR_TYPE_Q5_1]    = {32, 24},
-    [TENSOR_TYPE_Q8_0]    = {32, 34},
-    [TENSOR_TYPE_Q8_1]    = {32, 36},
-    [TENSOR_TYPE_Q2_K]    = {256, 84},
-    [TENSOR_TYPE_Q3_K]    = {256, 110},
-    [TENSOR_TYPE_Q4_K]    = {256, 144},
-    [TENSOR_TYPE_Q5_K]    = {256, 176},
-    [TENSOR_TYPE_Q6_K]    = {256, 210},
-    [TENSOR_TYPE_Q8_K]    = {256, 292},
-    [TENSOR_TYPE_IQ2_XXS] = {256, 66},
-    [TENSOR_TYPE_IQ2_XS]  = {256, 74},
-    [TENSOR_TYPE_IQ3_XXS] = {256, 98},
-    [TENSOR_TYPE_IQ1_S]   = {256, 50},
-    [TENSOR_TYPE_IQ4_NL]  = {32, 18},
-    [TENSOR_TYPE_IQ3_S]   = {256, 110},
-    [TENSOR_TYPE_IQ2_S]   = {256, 82},
-    [TENSOR_TYPE_IQ4_XS]  = {256, 136},
+    [TENSOR_TYPE_Q4_0]    = {Q4_0_BLOCK_ELEMENTS, Q4_0_BLOCK_BYTES},
+    [TENSOR_TYPE_Q4_1]    = {Q4_1_BLOCK_ELEMENTS, Q4_1_BLOCK_BYTES},
+    [TENSOR_TYPE_Q5_0]    = {Q5_0_BLOCK_ELEMENTS, Q5_0_BLOCK_BYTES},
+    [TENSOR_TYPE_Q5_1]    = {Q5_1_BLOCK_ELEMENTS, Q5_1_BLOCK_BYTES},
+    [TENSOR_TYPE_Q8_0]    = {Q8_0_BLOCK_ELEMENTS, Q8_0_BLOCK_BYTES},
+    [TENSOR_TYPE_Q8_1]    = {Q8_1_BLOCK_ELEMENTS, Q8_1_BLOCK_BYTES},
+    [TENSOR_TYPE_Q2_K]    = {Q2_K_BLOCK_ELEMENTS, Q2_K_BLOCK_BYTES},
+    [TENSOR_TYPE_Q3_K]    = {Q3_K_BLOCK_ELEMENTS, Q3_K_BLOCK_BYTES},
+    [TENSOR_TYPE_Q4_K]    = {Q4_K_BLOCK_ELEMENTS, Q4_K_BLOCK_BYTES},
+    [TENSOR_TYPE_Q5_K]    = {Q5_K_BLOCK_ELEMENTS, Q5_K_BLOCK_BYTES},
+    [TENSOR_TYPE_Q6_K]    = {Q6_K_BLOCK_ELEMENTS, Q6_K_BLOCK_BYTES},
+    [TENSOR_TYPE_Q8_K]    = {Q8_K_BLOCK_ELEMENTS, Q8_K_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ2_XXS] = {IQ2_XXS_BLOCK_ELEMENTS, IQ2_XXS_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ2_XS]  = {IQ2_XS_BLOCK_ELEMENTS, IQ2_XS_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ3_XXS] = {IQ3_XXS_BLOCK_ELEMENTS, IQ3_XXS_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ1_S]   = {IQ1_S_BLOCK_ELEMENTS, IQ1_S_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ4_NL]  = {IQ4_NL_BLOCK_ELEMENTS, IQ4_NL_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ3_S]   = {IQ3_S_BLOCK_ELEMENTS, IQ3_S_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ2_S]   = {IQ2_S_BLOCK_ELEMENTS, IQ2_S_BLOCK_BYTES},
+    [TENSOR_TYPE_IQ4_XS]  = {IQ4_XS_BLOCK_ELEMENTS, IQ4_XS_BLOCK_BYTES},
     [TENSOR_TYPE_I8]      = {1, 1},
     [TENSOR_TYPE_I16]     = {1, 2},
     [TENSOR_TYPE_I32]     = {1, 4},
     [TENSOR_TYPE_I64]     = {1, 8},
     [TENSOR_TYPE_F64]     = {1, 8},
-    [TENSOR_TYPE_IQ1_M]   = {256, 56},
+    [TENSOR_TYPE_IQ1_M]   = {IQ1_M_BLOCK_ELEMENTS, IQ1_M_BLOCK_BYTES},
     [TENSOR_TYPE_BF16]    = {1, 2},
-    [TENSOR_TYPE_TQ1_0]   = {256, 54},
-    [TENSOR_TYPE_TQ2_0]   = {256, 66},
-    [TENSOR_TYPE_MXFP4]   = {32, 17},
-    [TENSOR_TYPE_NVFP4]   = {64, 36},
-    [TENSOR_TYPE_Q1_0]    = {128, 18},
-    [TENSOR_TYPE_Q2_0]    = {64, 18},
+    [TENSOR_TYPE_TQ1_0]   = {TQ1_0_BLOCK_ELEMENTS, TQ1_0_BLOCK_BYTES},
+    [TENSOR_TYPE_TQ2_0]   = {TQ2_0_BLOCK_ELEMENTS, TQ2_0_BLOCK_BYTES},
+    [TENSOR_TYPE_MXFP4]   = {MXFP4_BLOCK_ELEMENTS, MXFP4_BLOCK_BYTES},
+    [TENSOR_TYPE_NVFP4]   = {NVFP4_BLOCK_ELEMENTS, NVFP4_BLOCK_BYTES},
+    [TENSOR_TYPE_Q1_0]    = {Q1_0_BLOCK_ELEMENTS, Q1_0_BLOCK_BYTES},
+    [TENSOR_TYPE_Q2_0]    = {Q2_0_BLOCK_ELEMENTS, Q2_0_BLOCK_BYTES},
     [TENSOR_TYPE_F8_E4M3] = {1, 1},
 };
 // clang-format on

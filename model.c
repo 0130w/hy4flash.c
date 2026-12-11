@@ -75,9 +75,32 @@ static bool attn_hc(const DecoderLayer *layer, const float *streams, size_t hidd
     return true;
 }
 
-static bool attn()
+static bool attn_forward(const DecoderLayer *layer, const float *hidden, size_t hidden_count)
 {
+    if (layer == NULL || hidden == NULL || hidden_count == 0)
+    {
+        return false;
+    }
 
+    const uint64_t q_lora_rank = layer->attn_q_a.dims[1];
+    if (q_lora_rank == 0 || q_lora_rank > SIZE_MAX / sizeof(float))
+    {
+        return false;
+    }
+
+    float *q_a = malloc((size_t)q_lora_rank * sizeof *q_a);
+    if (q_a == NULL)
+    {
+        return false;
+    }
+
+    if (!matvec(&layer->attn_q_a, hidden, hidden_count, q_a, (size_t)q_lora_rank))
+    {
+        free(q_a);
+        return false;
+    }
+
+    free(q_a);
     return true;
 }
 
@@ -101,7 +124,7 @@ static bool decoder_layer_forward(const DecoderLayer *layer, float *streams, siz
         return false;
     }
 
-    if (!attn())
+    if (!attn_forward(layer, hidden, hidden_count))
     {
         return false;
     }

@@ -41,7 +41,7 @@ enum tensor_type
     TENSOR_TYPE_NVFP4   = 40, // NVFP4 (4 blocks, E4M3 scale)
     TENSOR_TYPE_Q1_0    = 41,
     TENSOR_TYPE_Q2_0    = 42,
-    TENSOR_TYPE_F8_E4M3 = 43,
+    TENSOR_TYPE_F8_E4M3 = 43, // FP8 with 1 sign bit, 4 exponent bits and 3 fraction bits.
     TENSOR_TYPE_COUNT   = 44,
 };
 

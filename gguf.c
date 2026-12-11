@@ -222,36 +222,36 @@ bool gguf_read_tensor_info(FILE *file, GgufTensorInfo *out)
 
 size_t gguf_tensor_nbytes(const GgufTensorInfo *info)
 {
-    if (info->n_dims == 0 || info->n_dims > 4 || info->type >= sizeof layouts / sizeof(BlockLayout))
+    if (info->n_dims == 0 || info->n_dims > 4 || info->type >= TENSOR_TYPE_COUNT)
     {
         return 0;
     }
-    BlockLayout block = layouts[info->type];
-    uint64_t width    = info->dims[0];
+    const TensorTypeLayout layout = tensor_type_layouts[info->type];
+    const uint64_t width          = info->dims[0];
 
-    if (block.elements == 0 || width == 0 || width % block.elements != 0)
+    if (layout.elements_per_unit == 0 || width == 0 || width % layout.elements_per_unit != 0)
     {
         return 0;
     }
 
-    uint64_t blocks = width / block.elements;
+    uint64_t storage_units = width / layout.elements_per_unit;
 
     for (uint32_t i = 1; i < info->n_dims; ++i)
     {
         uint64_t dim = info->dims[i];
-        if (dim == 0 || blocks > SIZE_MAX / dim)
+        if (dim == 0 || storage_units > SIZE_MAX / dim)
         {
             return 0;
         }
-        blocks *= dim;
+        storage_units *= dim;
     }
 
-    if (blocks > SIZE_MAX / block.bytes)
+    if (storage_units > SIZE_MAX / layout.bytes_per_unit)
     {
         return 0;
     }
 
-    return (size_t)blocks * block.bytes;
+    return (size_t)storage_units * layout.bytes_per_unit;
 }
 
 bool gguf_tensor_range(const GgufTensorInfo *info, uint64_t data_offset, uint64_t file_size,

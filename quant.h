@@ -2,5 +2,68 @@
 
 #include <stdint.h>
 
-// A Q8_0 block contains a little-endian FP16 scale followed by 32 signed bytes.
-void dequantize_q8_0_block(const uint8_t block[34], float out[32]);
+// Number of weights and encoded bytes per quantization block.
+enum
+{
+    Q1_0_BLOCK_ELEMENTS = 128,
+    Q1_0_BLOCK_BYTES    = 18,
+    Q2_0_BLOCK_ELEMENTS = 64,
+    Q2_0_BLOCK_BYTES    = 18,
+    Q4_0_BLOCK_ELEMENTS = 32,
+    Q4_0_BLOCK_BYTES    = 18,
+    Q4_1_BLOCK_ELEMENTS = 32,
+    Q4_1_BLOCK_BYTES    = 20,
+    Q5_0_BLOCK_ELEMENTS = 32,
+    Q5_0_BLOCK_BYTES    = 22,
+    Q5_1_BLOCK_ELEMENTS = 32,
+    Q5_1_BLOCK_BYTES    = 24,
+    Q8_0_BLOCK_ELEMENTS = 32,
+    Q8_0_BLOCK_BYTES    = 34,
+    Q8_1_BLOCK_ELEMENTS = 32,
+    Q8_1_BLOCK_BYTES    = 36,
+
+    Q2_K_BLOCK_ELEMENTS = 256,
+    Q2_K_BLOCK_BYTES    = 84,
+    Q3_K_BLOCK_ELEMENTS = 256,
+    Q3_K_BLOCK_BYTES    = 110,
+    Q4_K_BLOCK_ELEMENTS = 256,
+    Q4_K_BLOCK_BYTES    = 144,
+    Q5_K_BLOCK_ELEMENTS = 256,
+    Q5_K_BLOCK_BYTES    = 176,
+    Q6_K_BLOCK_ELEMENTS = 256,
+    Q6_K_BLOCK_BYTES    = 210,
+    Q8_K_BLOCK_ELEMENTS = 256,
+    Q8_K_BLOCK_BYTES    = 292,
+
+    IQ1_S_BLOCK_ELEMENTS   = 256,
+    IQ1_S_BLOCK_BYTES      = 50,
+    IQ1_M_BLOCK_ELEMENTS   = 256,
+    IQ1_M_BLOCK_BYTES      = 56,
+    IQ2_XXS_BLOCK_ELEMENTS = 256,
+    IQ2_XXS_BLOCK_BYTES    = 66,
+    IQ2_XS_BLOCK_ELEMENTS  = 256,
+    IQ2_XS_BLOCK_BYTES     = 74,
+    IQ2_S_BLOCK_ELEMENTS   = 256,
+    IQ2_S_BLOCK_BYTES      = 82,
+    IQ3_XXS_BLOCK_ELEMENTS = 256,
+    IQ3_XXS_BLOCK_BYTES    = 98,
+    IQ3_S_BLOCK_ELEMENTS   = 256,
+    IQ3_S_BLOCK_BYTES      = 110,
+    IQ4_NL_BLOCK_ELEMENTS  = 32,
+    IQ4_NL_BLOCK_BYTES     = 18,
+    IQ4_XS_BLOCK_ELEMENTS  = 256,
+    IQ4_XS_BLOCK_BYTES     = 136,
+
+    TQ1_0_BLOCK_ELEMENTS = 256,
+    TQ1_0_BLOCK_BYTES    = 54,
+    TQ2_0_BLOCK_ELEMENTS = 256,
+    TQ2_0_BLOCK_BYTES    = 66,
+
+    MXFP4_BLOCK_ELEMENTS = 32,
+    MXFP4_BLOCK_BYTES    = 17,
+    NVFP4_BLOCK_ELEMENTS = 64,
+    NVFP4_BLOCK_BYTES    = 36,
+};
+
+// A Q8_0 block contains an FP16 scale followed by signed 8-bit weights.
+void dequantize_q8_0_block(const uint8_t block[Q8_0_BLOCK_BYTES], float out[Q8_0_BLOCK_ELEMENTS]);
