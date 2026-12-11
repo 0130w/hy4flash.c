@@ -3,6 +3,7 @@
 #include "embedding.h"
 #include "matvec.h"
 #include "rms_norm.h"
+#include "rope.h"
 #include "sigmoid.h"
 #include <stdlib.h>
 #include <string.h>
@@ -75,13 +76,9 @@ static bool attn_hc(const DecoderLayer *layer, const float *streams, size_t hidd
     return true;
 }
 
-static bool attn_forward(const DecoderLayer *layer, const float *hidden, size_t hidden_count)
+static bool attn_project_q(const DecoderLayer *layer, const float *hidden, size_t hidden_count,
+                           float *q, size_t q_count)
 {
-    if (layer == NULL || hidden == NULL || hidden_count == 0)
-    {
-        return false;
-    }
-
     const uint64_t q_lora_rank = layer->attn_q_a.dims[1];
     if (q_lora_rank == 0 || q_lora_rank > SIZE_MAX / sizeof(float))
     {
@@ -100,7 +97,127 @@ static bool attn_forward(const DecoderLayer *layer, const float *hidden, size_t 
         return false;
     }
 
+    if (!rms_norm(q_a, (size_t)q_lora_rank, &layer->attn_q_a_norm, 1e-5f, q_a))
+    {
+        free(q_a);
+        return false;
+    }
+
+    if (!matvec(&layer->attn_q_b, q_a, (size_t)q_lora_rank, q, q_count))
+    {
+        free(q_a);
+        return false;
+    }
+
     free(q_a);
+    return true;
+}
+
+static bool attn_project_kv(const DecoderLayer *layer, const float *hidden, size_t hidden_count,
+                            const float *rope_cos, const float *rope_sin, size_t rope_pairs,
+                            float *k, size_t k_count, float *v, size_t v_count)
+{
+    if (layer == NULL || hidden == NULL || hidden_count == 0 || rope_cos == NULL ||
+        rope_sin == NULL || v == NULL)
+    {
+        return false;
+    }
+
+    const uint64_t projected_count = layer->attn_kv_a_mqa.dims[1];
+    const TensorView *kv_a_norm    = &layer->attn_kv_a_norm;
+    const uint64_t kv_lora_rank    = kv_a_norm->dims[0];
+    if (projected_count > SIZE_MAX / sizeof(float) || kv_lora_rank == 0 ||
+        kv_lora_rank >= projected_count)
+    {
+        return false;
+    }
+
+    const uint64_t rope_dim = projected_count - kv_lora_rank;
+    if (rope_dim % 2 != 0 || rope_pairs != rope_dim / 2)
+    {
+        return false;
+    }
+
+    const TensorView *v_b     = &layer->attn_v_b;
+    const uint64_t head_count = v_b->dims[2];
+    const uint64_t v_head_dim = v_b->dims[1];
+    if (v_b->data == NULL || head_count == 0 || v_head_dim == 0 ||
+        v_head_dim > v_count / head_count || v_b->nbytes % head_count != 0)
+    {
+        return false;
+    }
+
+    float *kv_a = malloc(projected_count * sizeof *kv_a);
+    if (kv_a == NULL)
+    {
+        return false;
+    }
+
+    if (!matvec(&layer->attn_kv_a_mqa, hidden, hidden_count, kv_a, projected_count))
+    {
+        free(kv_a);
+        return false;
+    }
+
+    // Normalize the first 512 values (the shared KV latent) in place.
+    // The trailing 64 key components receive RoPE later and are shared across heads.
+    if (!rms_norm(kv_a, kv_lora_rank, kv_a_norm, 1e-5f, kv_a))
+    {
+        free(kv_a);
+        return false;
+    }
+
+    const float *kv_latent = kv_a;
+    float *kv_rot          = kv_a + kv_lora_rank;
+
+    rope(kv_rot, rope_cos, rope_sin, rope_pairs);
+
+    const size_t head_bytes = v_b->nbytes / head_count;
+
+    for (size_t h = 0; h < head_count; ++h)
+    {
+        TensorView weight = *v_b;
+        weight.data       = v_b->data + h * head_bytes;
+        weight.n_dims     = 2;
+        weight.nbytes     = head_bytes;
+        float *v_head     = v + h * v_head_dim;
+        if (!matvec(&weight, kv_latent, kv_lora_rank, v_head, v_head_dim))
+        {
+            free(kv_a);
+            return false;
+        }
+    }
+
+    free(kv_a);
+    return true;
+}
+
+static bool attn_forward(const DecoderLayer *layer, const float *hidden, size_t hidden_count)
+{
+    if (layer == NULL || hidden == NULL || hidden_count == 0)
+    {
+        return false;
+    }
+
+    const uint64_t q_count = layer->attn_q_b.dims[1];
+    if (q_count == 0 || q_count > SIZE_MAX / sizeof(float))
+    {
+        return false;
+    }
+
+    float *q = malloc((size_t)q_count * sizeof *q);
+    if (q == NULL)
+    {
+        return false;
+    }
+
+    if (!attn_project_q(layer, hidden, hidden_count, q, (size_t)q_count))
+    {
+        free(q);
+        return false;
+    }
+
+    free(q);
     return true;
 }
 

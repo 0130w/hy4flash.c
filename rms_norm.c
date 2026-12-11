@@ -27,7 +27,8 @@ bool inv_rms(const float *x, size_t n, float eps, float *out)
 
 bool rms_norm(const float *x, size_t n, const TensorView *weight, float eps, float *out)
 {
-    if (x == NULL || n == 0 || !(eps > 0.f) || out == NULL)
+    if (out == NULL ||
+        (weight != NULL && (weight->data == NULL || n > weight->nbytes / sizeof(float))))
     {
         return false;
     }

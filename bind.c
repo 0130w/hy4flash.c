@@ -56,6 +56,12 @@ static bool bind_decoder_layer(DecoderLayer *layer, size_t layer_index, const Gg
         {"hc_attn_scale.weight", &layer->hc_attn_scale},
         {"attn_norm.weight", &layer->attn_norm},
         {"attn_q_a.weight", &layer->attn_q_a},
+        {"attn_q_a_norm.weight", &layer->attn_q_a_norm},
+        {"attn_q_b.weight", &layer->attn_q_b},
+        {"attn_kv_a_mqa.weight", &layer->attn_kv_a_mqa},
+        {"attn_kv_a_norm.weight", &layer->attn_kv_a_norm},
+        {"attn_k_b.weight", &layer->attn_k_b},
+        {"attn_v_b.weight", &layer->attn_v_b},
     };
 
     char name[64];

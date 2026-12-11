@@ -3,13 +3,7 @@
 
 static bool cpu_embedding_q8_0(const TensorView *weight, Token token, float *out, size_t out_count)
 {
-    if (weight == NULL || weight->data == NULL || weight->type != TENSOR_TYPE_Q8_0 ||
-        weight->n_dims != 2)
-    {
-        return false;
-    }
-
-    if (out == NULL)
+    if (weight->data == NULL || out == NULL)
     {
         return false;
     }
@@ -45,5 +39,9 @@ static bool cpu_embedding_q8_0(const TensorView *weight, Token token, float *out
 
 bool embedding(const TensorView *weight, Token token, float *out, size_t out_count)
 {
+    if (weight == NULL || weight->type != TENSOR_TYPE_Q8_0)
+    {
+        return false;
+    }
     return cpu_embedding_q8_0(weight, token, out, out_count);
 }

@@ -59,8 +59,7 @@ bool matvec(const TensorView *weight, const float *input, size_t input_count, fl
             size_t output_count)
 {
     if (weight == NULL || weight->data == NULL || input == NULL || output == NULL ||
-        input_count == 0 || output_count == 0 || weight->n_dims != 2 ||
-        weight->dims[0] != input_count || weight->dims[1] != output_count)
+        input_count == 0 || output_count == 0)
     {
         return false;
     }
