@@ -1,4 +1,5 @@
 #include "rms_norm.h"
+#include "byte_read.h"
 #include <math.h>
 
 static bool cpu_inv_rms(const float *x, size_t n, float eps, float *out)
@@ -22,4 +23,34 @@ static bool cpu_inv_rms(const float *x, size_t n, float eps, float *out)
 bool inv_rms(const float *x, size_t n, float eps, float *out)
 {
     return cpu_inv_rms(x, n, eps, out);
+}
+
+bool rms_norm(const float *x, size_t n, const TensorView *weight, float eps, float *out)
+{
+    if (x == NULL || n == 0 || !(eps > 0.f) || out == NULL)
+    {
+        return false;
+    }
+
+    float scale;
+    if (!inv_rms(x, n, eps, &scale))
+    {
+        return false;
+    }
+
+    if (weight == NULL)
+    {
+        for (size_t i = 0; i < n; ++i)
+        {
+            out[i] = x[i] * scale;
+        }
+    }
+    else
+    {
+        for (size_t i = 0; i < n; ++i)
+        {
+            out[i] = x[i] * scale * read_f32_le(&weight->data[i * sizeof(float)]);
+        }
+    }
+    return true;
 }

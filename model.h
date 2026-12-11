@@ -3,7 +3,6 @@
 #include "engine.h"
 #include "tensor.h"
 #include <stdbool.h>
-#include <stdlib.h>
 
 typedef struct
 {
@@ -19,6 +18,7 @@ typedef struct
     TensorView hc_attn_fn;
     TensorView hc_attn_base;
     TensorView hc_attn_scale;
+    TensorView attn_norm;
 } DecoderLayer;
 
 typedef struct

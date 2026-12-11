@@ -52,7 +52,8 @@ static bool bind_decoder_layer(DecoderLayer *layer, size_t layer_count, const Gg
         TensorView *out;
     } tensors[] = {{"hc_attn_fn.weight", &layer->hc_attn_fn},
                    {"hc_attn_base.weight", &layer->hc_attn_base},
-                   {"hc_attn_scale.weight", &layer->hc_attn_scale}};
+                   {"hc_attn_scale.weight", &layer->hc_attn_scale},
+                   {"attn_norm.weight", &layer->attn_norm}};
 
     char name[64];
     for (size_t i = 0; i < sizeof tensors / sizeof tensors[0]; ++i)

@@ -49,18 +49,18 @@ static bool attn_hc(const DecoderLayer *layer, const float *streams, size_t hidd
         return false;
     }
 
-    float pre[4];
-    float scale[2] = {read_f32_le(layer->hc_attn_scale.data),
-                      read_f32_le(layer->hc_attn_scale.data + sizeof(float))};
+    const float pre_scale  = read_f32_le(layer->hc_attn_scale.data);
+    const float post_scale = read_f32_le(layer->hc_attn_scale.data + sizeof(float));
+    const float hc_eps     = 1e-6f;
 
+    float pre[4];
     for (size_t r = 0; r < 4; ++r)
     {
-        pre[r]  = sigmoid(scale[0] * mixes[r] +
-                          read_f32_le(layer->hc_attn_base.data + r * sizeof(float))) +
-                  1e-6f;
-        post[r] = 2 * sigmoid(scale[1] * mixes[4 + r] +
-                              read_f32_le(layer->hc_attn_base.data + (4 + r) * sizeof(float))) +
-                  1e-6f;
+        const float pre_base  = read_f32_le(layer->hc_attn_base.data + r * sizeof(float));
+        const float post_base = read_f32_le(layer->hc_attn_base.data + (4 + r) * sizeof(float));
+
+        pre[r]  = sigmoid(pre_scale * mixes[r] + pre_base) + hc_eps;
+        post[r] = 2.f * sigmoid(post_scale * mixes[4 + r] + post_base) + hc_eps;
     }
 
     for (size_t i = 0; i < hidden_count; ++i)
@@ -77,6 +77,7 @@ static bool attn_hc(const DecoderLayer *layer, const float *streams, size_t hidd
 
 static bool attn()
 {
+
     return true;
 }
 
@@ -95,18 +96,12 @@ static bool decoder_layer_forward(const DecoderLayer *layer, float *streams, siz
         return false;
     }
 
-    float rms_scale;
-    if (!inv_rms(hidden, hidden_count, 1e-5f, &rms_scale))
+    if (!rms_norm(hidden, hidden_count, &layer->attn_norm, 1e-5f, hidden))
     {
         return false;
     }
 
     if (!attn())
-    {
-        return false;
-    }
-
-    if (!inv_rms(hidden, hidden_count, 1e-5f, &rms_scale))
     {
         return false;
     }
